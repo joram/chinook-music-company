@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Response, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import List
 from database import get_db
-from models import Artist
+from crud import create_row, update_row, delete_row
+from models import Artist, ArtistIn
 import database
 
 router = APIRouter(prefix="/api/artists", tags=["artists"])
@@ -45,3 +46,21 @@ async def get_artist(artist_id: int, db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Artist not found")
     return Artist(artist_id=row.artist_id, name=row.name)
 
+
+
+@router.post("", response_model=Artist, status_code=201)
+async def create_artist(body: ArtistIn, db: AsyncSession = Depends(get_db)):
+    new_id = await create_row(db, "artist", "artist_id", body.model_dump())
+    return await get_artist(new_id, db)
+
+
+@router.put("/{artist_id}", response_model=Artist)
+async def update_artist(artist_id: int, body: ArtistIn, db: AsyncSession = Depends(get_db)):
+    await update_row(db, "artist", "artist_id", artist_id, body.model_dump(), "Artist")
+    return await get_artist(artist_id, db)
+
+
+@router.delete("/{artist_id}", status_code=204)
+async def delete_artist(artist_id: int, db: AsyncSession = Depends(get_db)):
+    await delete_row(db, "artist", "artist_id", artist_id, "Artist")
+    return Response(status_code=204)

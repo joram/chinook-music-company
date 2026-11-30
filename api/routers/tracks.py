@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Response, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import List, Optional
 from database import get_db
-from models import Track, Album, Artist, Genre, MediaType
+from crud import create_row, update_row, delete_row
+from models import Track, Album, Artist, Genre, MediaType, TrackIn
 import database
 
 router = APIRouter(prefix="/api/tracks", tags=["tracks"])
@@ -135,3 +136,23 @@ async def get_track(track_id: int, db: AsyncSession = Depends(get_db)):
     
     return Track(**track_data)
 
+
+
+@router.post("", response_model=Track, status_code=201)
+async def create_track(body: TrackIn, db: AsyncSession = Depends(get_db)):
+    new_id = await create_row(db, "track", "track_id", body.model_dump())
+    return await get_track(new_id, db)
+
+
+@router.put("/{track_id}", response_model=Track)
+async def update_track(track_id: int, body: TrackIn, db: AsyncSession = Depends(get_db)):
+    await update_row(db, "track", "track_id", track_id, body.model_dump(), "Track")
+    return await get_track(track_id, db)
+
+
+@router.delete("/{track_id}", status_code=204)
+async def delete_track(track_id: int, db: AsyncSession = Depends(get_db)):
+    # Nearly every Chinook track is on a playlist; drop it from playlists with
+    # the track. Tracks that were sold (invoice lines) still can't be deleted.
+    await delete_row(db, "track", "track_id", track_id, "Track", first=[("playlist_track", "track_id")])
+    return Response(status_code=204)

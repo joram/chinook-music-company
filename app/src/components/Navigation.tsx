@@ -12,17 +12,17 @@ import {
   Typography,
   useTheme,
 } from '@mui/material';
-import { MusicNote, People, Business, Tune } from '@mui/icons-material';
+import { Album, Business, LibraryMusic, MusicNote, People } from '@mui/icons-material';
 
 export const drawerWidth = 248;
 
 const menuItems = [
   { text: 'Artists', icon: <MusicNote />, path: '/artists' },
+  { text: 'Albums', icon: <Album />, path: '/albums' },
+  { text: 'Songs', icon: <LibraryMusic />, path: '/songs' },
   { text: 'Customers', icon: <People />, path: '/customers' },
   { text: 'Employees', icon: <Business />, path: '/employees' },
 ];
-
-const footerItems = [{ text: 'Environment', icon: <Tune />, path: '/envvars' }];
 
 const Record: React.FC<{ size: number }> = ({ size }) => {
   const theme = useTheme();
@@ -116,8 +116,6 @@ export const Navigation: React.FC<NavigationProps> = ({ mobileOpen, onClose }) =
         </Box>
       </Box>
       <List disablePadding>{renderItems(menuItems)}</List>
-      <Box sx={{ flexGrow: 1 }} />
-      <List disablePadding>{renderItems(footerItems)}</List>
     </Box>
   );
 

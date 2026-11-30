@@ -105,3 +105,28 @@ export interface Playlist {
   tracks?: PlaylistTrack[];
 }
 
+
+// Request bodies for create and update (see api/models.py *In models).
+export interface ArtistInput {
+  name: string;
+}
+
+export interface AlbumInput {
+  title: string;
+  artist_id: number;
+}
+
+export interface TrackInput {
+  name: string;
+  album_id: number | null;
+  media_type_id: number;
+  genre_id: number | null;
+  composer: string | null;
+  milliseconds: number;
+  bytes: number | null;
+  unit_price: string;
+}
+
+export type EmployeeInput = Omit<Employee, 'employee_id'>;
+
+export type CustomerInput = Omit<Customer, 'customer_id' | 'support_rep'>;

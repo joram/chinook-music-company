@@ -8,7 +8,8 @@ import { Navigation, drawerWidth } from './components/Navigation';
 import { ArtistsPage } from './pages/ArtistsPage';
 import { ArtistDetailPage } from './pages/ArtistDetailPage';
 import { AlbumDetailPage } from './pages/AlbumDetailPage';
-import { EnvVarsPage } from './pages/EnvVarsPage';
+import { AlbumsPage } from './pages/AlbumsPage';
+import { TracksPage } from './pages/TracksPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { CustomerDetailPage } from './pages/CustomerDetailPage';
 import { InvoiceDetailPage } from './pages/InvoiceDetailPage';
@@ -59,7 +60,8 @@ function App() {
                 <Route path="/artists" element={<ArtistsPage />} />
                 <Route path="/artists/:id" element={<ArtistDetailPage />} />
                 <Route path="/artists/:id/albums/:albumId" element={<AlbumDetailPage />} />
-                <Route path="/envvars" element={<EnvVarsPage />} />
+                <Route path="/albums" element={<AlbumsPage />} />
+                <Route path="/songs" element={<TracksPage />} />
                 <Route path="/customers" element={<CustomersPage />} />
                 <Route path="/customers/:id" element={<CustomerDetailPage />} />
                 <Route path="/invoices/:id" element={<InvoiceDetailPage />} />

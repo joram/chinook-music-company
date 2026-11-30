@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Response, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import List
 from database import get_db
-from models import Customer, Employee
+from crud import create_row, update_row, delete_row
+from models import Customer, Employee, CustomerIn
 import database
 
 router = APIRouter(prefix="/api/customers", tags=["customers"])
@@ -104,3 +105,21 @@ async def get_customer(customer_id: int, db: AsyncSession = Depends(get_db)):
     
     return Customer(**customer_data)
 
+
+
+@router.post("", response_model=Customer, status_code=201)
+async def create_customer(body: CustomerIn, db: AsyncSession = Depends(get_db)):
+    new_id = await create_row(db, "customer", "customer_id", body.model_dump())
+    return await get_customer(new_id, db)
+
+
+@router.put("/{customer_id}", response_model=Customer)
+async def update_customer(customer_id: int, body: CustomerIn, db: AsyncSession = Depends(get_db)):
+    await update_row(db, "customer", "customer_id", customer_id, body.model_dump(), "Customer")
+    return await get_customer(customer_id, db)
+
+
+@router.delete("/{customer_id}", status_code=204)
+async def delete_customer(customer_id: int, db: AsyncSession = Depends(get_db)):
+    await delete_row(db, "customer", "customer_id", customer_id, "Customer")
+    return Response(status_code=204)

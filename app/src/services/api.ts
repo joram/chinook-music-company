@@ -1,12 +1,18 @@
 import axios from 'axios';
 import {
   Artist,
+  ArtistInput,
   Album,
+  AlbumInput,
   Track,
+  TrackInput,
   Customer,
+  CustomerInput,
   Invoice,
   Employee,
+  EmployeeInput,
   Genre,
+  MediaType,
   Playlist,
 } from '../types';
 
@@ -28,6 +34,11 @@ export const artistsApi = {
     const response = await api.get(`/api/artists/${id}`);
     return response.data;
   },
+  create: async (body: ArtistInput): Promise<Artist> => (await api.post('/api/artists', body)).data,
+  update: async (id: number, body: ArtistInput): Promise<Artist> => (await api.put(`/api/artists/${id}`, body)).data,
+  remove: async (id: number): Promise<void> => {
+    await api.delete(`/api/artists/${id}`);
+  },
 };
 
 export const albumsApi = {
@@ -40,6 +51,11 @@ export const albumsApi = {
   getById: async (id: number): Promise<Album> => {
     const response = await api.get(`/api/albums/${id}`);
     return response.data;
+  },
+  create: async (body: AlbumInput): Promise<Album> => (await api.post('/api/albums', body)).data,
+  update: async (id: number, body: AlbumInput): Promise<Album> => (await api.put(`/api/albums/${id}`, body)).data,
+  remove: async (id: number): Promise<void> => {
+    await api.delete(`/api/albums/${id}`);
   },
 };
 
@@ -55,6 +71,11 @@ export const tracksApi = {
     const response = await api.get(`/api/tracks/${id}`);
     return response.data;
   },
+  create: async (body: TrackInput): Promise<Track> => (await api.post('/api/tracks', body)).data,
+  update: async (id: number, body: TrackInput): Promise<Track> => (await api.put(`/api/tracks/${id}`, body)).data,
+  remove: async (id: number): Promise<void> => {
+    await api.delete(`/api/tracks/${id}`);
+  },
 };
 
 export const customersApi = {
@@ -65,6 +86,12 @@ export const customersApi = {
   getById: async (id: number): Promise<Customer> => {
     const response = await api.get(`/api/customers/${id}`);
     return response.data;
+  },
+  create: async (body: CustomerInput): Promise<Customer> => (await api.post('/api/customers', body)).data,
+  update: async (id: number, body: CustomerInput): Promise<Customer> =>
+    (await api.put(`/api/customers/${id}`, body)).data,
+  remove: async (id: number): Promise<void> => {
+    await api.delete(`/api/customers/${id}`);
   },
 };
 
@@ -86,6 +113,17 @@ export const employeesApi = {
     const response = await api.get('/api/employees', { params: { skip, limit } });
     return response.data;
   },
+  getById: async (id: number): Promise<Employee> => (await api.get(`/api/employees/${id}`)).data,
+  create: async (body: EmployeeInput): Promise<Employee> => (await api.post('/api/employees', body)).data,
+  update: async (id: number, body: EmployeeInput): Promise<Employee> =>
+    (await api.put(`/api/employees/${id}`, body)).data,
+  remove: async (id: number): Promise<void> => {
+    await api.delete(`/api/employees/${id}`);
+  },
+};
+
+export const mediaTypesApi = {
+  getAll: async (): Promise<MediaType[]> => (await api.get('/api/media-types')).data,
 };
 
 export const genresApi = {
@@ -106,10 +144,22 @@ export const playlistsApi = {
   },
 };
 
-export const envvarsApi = {
-  getAll: async (): Promise<Record<string, string>> => {
-    const response = await api.get('/api/envvars');
-    return response.data;
-  },
+// A readable message from an API error: the server's "detail" (a string for
+// conflicts, a list for validation errors) or the transport error.
+export const errorMessage = (error: unknown): string => {
+  if (axios.isAxiosError(error)) {
+    const detail = error.response?.data?.detail;
+    if (typeof detail === 'string') return detail;
+    if (Array.isArray(detail)) {
+      return detail
+        .map((d: { loc?: (string | number)[]; msg?: string }) => {
+          const field = d.loc?.[d.loc.length - 1];
+          return field ? `${String(field).replace(/_/g, ' ')}: ${d.msg}` : d.msg;
+        })
+        .join('; ');
+    }
+    return error.message;
+  }
+  return error instanceof Error ? error.message : String(error);
 };
 

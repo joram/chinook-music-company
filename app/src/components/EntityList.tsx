@@ -41,6 +41,10 @@ interface EntityListProps {
   pageSize?: number;
   footer?: React.ReactNode;
   emptyMessage?: string;
+  // Shown beside the title, e.g. an "Add" button.
+  headerAction?: React.ReactNode;
+  // Per-row buttons in a trailing column; clicks don't trigger onRowClick.
+  actions?: (row: any) => React.ReactNode;
 }
 
 type Direction = 'asc' | 'desc';
@@ -73,6 +77,8 @@ export const EntityList: React.FC<EntityListProps> = ({
   pageSize = 25,
   footer,
   emptyMessage = 'Nothing here yet.',
+  headerAction,
+  actions,
 }) => {
   const [orderBy, setOrderBy] = useState<string | undefined>(defaultSort?.column);
   const [direction, setDirection] = useState<Direction>(defaultSort?.direction ?? 'asc');
@@ -123,18 +129,21 @@ export const EntityList: React.FC<EntityListProps> = ({
 
   return (
     <Box>
-      {(title || subtitle) && (
-        <Box sx={{ mb: 3 }}>
-          {title && (
-            <Typography variant="h3" component="h1">
-              {title}
-            </Typography>
-          )}
-          {subtitle && (
-            <Typography variant="body1" color="text.secondary" sx={{ mt: 0.5 }}>
-              {subtitle}
-            </Typography>
-          )}
+      {(title || subtitle || headerAction) && (
+        <Box sx={{ mb: 3, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
+          <Box>
+            {title && (
+              <Typography variant="h3" component="h1">
+                {title}
+              </Typography>
+            )}
+            {subtitle && (
+              <Typography variant="body1" color="text.secondary" sx={{ mt: 0.5 }}>
+                {subtitle}
+              </Typography>
+            )}
+          </Box>
+          {headerAction}
         </Box>
       )}
       <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
@@ -203,12 +212,19 @@ export const EntityList: React.FC<EntityListProps> = ({
                     )}
                   </TableCell>
                 ))}
+                {actions && (
+                  <TableCell align="right" style={{ width: 96 }}>
+                    <Box component="span" sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
+                      Actions
+                    </Box>
+                  </TableCell>
+                )}
               </TableRow>
             </TableHead>
             <TableBody>
               {visible.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={columns.length} align="center" sx={{ py: 6 }}>
+                  <TableCell colSpan={columns.length + (actions ? 1 : 0)} align="center" sx={{ py: 6 }}>
                     <Typography color="text.secondary">
                       {query ? `No rows match “${query}”.` : emptyMessage}
                     </Typography>
@@ -238,6 +254,16 @@ export const EntityList: React.FC<EntityListProps> = ({
                         </TableCell>
                       );
                     })}
+                    {actions && (
+                      <TableCell
+                        align="right"
+                        sx={{ whiteSpace: 'nowrap', py: 0 }}
+                        onClick={(e) => e.stopPropagation()}
+                        onKeyDown={(e) => e.stopPropagation()}
+                      >
+                        {actions(row)}
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))
               )}

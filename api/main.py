@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from routers import artists, albums, tracks, customers, invoices, employees, genres, playlists, envvars
+from routers import artists, albums, tracks, customers, invoices, employees, genres, playlists, media_types
 import database
 
 app = FastAPI(title="Chinook Music API", version="1.0.0")
@@ -26,7 +26,7 @@ app.include_router(invoices.router)
 app.include_router(employees.router)
 app.include_router(genres.router)
 app.include_router(playlists.router)
-app.include_router(envvars.router)
+app.include_router(media_types.router)
 
 # Also include routers without /api prefix for proxy environments that strip it
 # Import route handlers and create new routers
@@ -39,7 +39,6 @@ from routers.invoices import get_invoices, get_invoice
 from routers.employees import get_employees
 from routers.genres import get_genres
 from routers.playlists import get_playlists, get_playlist
-from routers.envvars import get_envvars
 
 # Create routers without /api prefix
 artists_no_api = APIRouter(prefix="/artists", tags=["artists"])
@@ -72,9 +71,6 @@ playlists_no_api = APIRouter(prefix="/playlists", tags=["playlists"])
 playlists_no_api.get("")(get_playlists)
 playlists_no_api.get("/{playlist_id}")(get_playlist)
 
-envvars_no_api = APIRouter(prefix="/envvars", tags=["envvars"])
-envvars_no_api.get("")(get_envvars)
-
 # Include routers without /api prefix
 app.include_router(artists_no_api)
 app.include_router(albums_no_api)
@@ -84,7 +80,6 @@ app.include_router(invoices_no_api)
 app.include_router(employees_no_api)
 app.include_router(genres_no_api)
 app.include_router(playlists_no_api)
-app.include_router(envvars_no_api)
 
 
 
