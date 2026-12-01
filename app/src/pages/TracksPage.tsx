@@ -3,7 +3,6 @@ import { CrudListPage } from '../components/CrudListPage';
 import { albumsApi, genresApi, mediaTypesApi, tracksApi } from '../services/api';
 import { Album, Genre, MediaType, Track } from '../types';
 
-const loadTracks = () => tracksApi.getAll(0, 10000);
 
 const formatDuration = (ms: number) => {
   const seconds = Math.round(ms / 1000);
@@ -53,7 +52,6 @@ export const TracksPage: React.FC = () => {
           format: (v: number | string) => `$${Number(v).toFixed(2)}`,
         },
       ]}
-      load={loadTracks}
       api={tracksApi}
       idOf={(t) => t.track_id}
       labelOf={(t) => t.name}
@@ -72,7 +70,6 @@ export const TracksPage: React.FC = () => {
         { name: 'unit_price', label: 'Price', type: 'price', required: true, helperText: 'e.g. 0.99', half: true },
         { name: 'bytes', label: 'File size (bytes)', type: 'integer' },
       ]}
-      defaultSort={{ column: 'name', direction: 'asc' }}
       searchPlaceholder="Search songs, albums, artists or genres"
       deleteNote="It is also removed from any playlists. Songs that appear on invoices can't be deleted."
     />

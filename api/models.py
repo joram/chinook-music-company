@@ -7,6 +7,7 @@ from decimal import Decimal
 class Artist(BaseModel):
     artist_id: int
     name: Optional[str] = None
+    updated_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
@@ -17,6 +18,7 @@ class Album(BaseModel):
     title: str
     artist_id: int
     artist: Optional[Artist] = None
+    updated_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
@@ -51,6 +53,7 @@ class Track(BaseModel):
     album: Optional[Album] = None
     genre: Optional[Genre] = None
     media_type: Optional[MediaType] = None
+    updated_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
@@ -72,6 +75,7 @@ class Employee(BaseModel):
     phone: Optional[str] = None
     fax: Optional[str] = None
     email: Optional[str] = None
+    updated_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
@@ -92,6 +96,7 @@ class Customer(BaseModel):
     email: str
     support_rep_id: Optional[int] = None
     support_rep: Optional[Employee] = None
+    updated_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True

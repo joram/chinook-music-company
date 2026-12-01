@@ -5,7 +5,6 @@ import { FormField } from '../components/EntityFormDialog';
 import { customersApi, employeesApi } from '../services/api';
 import { Customer, Employee } from '../types';
 
-const loadCustomers = () => customersApi.getAll(0, 5000);
 
 export const CustomersPage: React.FC = () => {
   const navigate = useNavigate();
@@ -48,13 +47,11 @@ export const CustomersPage: React.FC = () => {
         { id: 'city', label: 'City', minWidth: 100 },
         { id: 'country', label: 'Country', minWidth: 100 },
       ]}
-      load={loadCustomers}
       api={customersApi}
       idOf={(c) => c.customer_id}
       labelOf={(c) => `${c.first_name} ${c.last_name}`}
       fields={fields}
       onRowClick={(c) => navigate(`/customers/${c.customer_id}`)}
-      defaultSort={{ column: 'last_name', direction: 'asc' }}
       searchPlaceholder="Search name, email, city or country"
       deleteNote="Customers with invoices can't be deleted."
     />

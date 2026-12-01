@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Table,
   TableBody,
@@ -13,6 +13,7 @@ import {
   Typography,
   Box,
   InputAdornment,
+  LinearProgress,
   TextField,
 } from '@mui/material';
 import { Search } from '@mui/icons-material';
@@ -27,6 +28,8 @@ export interface Column {
   // Value used for sorting and searching when the raw field isn't suitable
   sortValue?: (row: any) => string | number | null | undefined;
   sortable?: boolean;
+  // Direction of the first click on this column's header (default asc).
+  firstDirection?: 'asc' | 'desc';
 }
 
 interface EntityListProps {
@@ -45,9 +48,31 @@ interface EntityListProps {
   headerAction?: React.ReactNode;
   // Per-row buttons in a trailing column; clicks don't trigger onRowClick.
   actions?: (row: any) => React.ReactNode;
+  // When set, `data` is already the visible page: sorting, searching and
+  // paging happen on the server instead of in the browser.
+  server?: ServerSide;
 }
 
+const SEARCH_DEBOUNCE_MS = 300;
+
 type Direction = 'asc' | 'desc';
+
+// What a server-driven list needs to fetch the visible page.
+export interface ListState {
+  page: number;
+  rowsPerPage: number;
+  orderBy?: string;
+  direction: Direction;
+  query: string;
+}
+
+export interface ServerSide {
+  // Rows matching the search, across all pages.
+  total: number;
+  // Called on mount and whenever the page, sort or (debounced) search changes.
+  onChange: (state: ListState) => void;
+  loading?: boolean;
+}
 
 const getValue = (row: any, column: Column) =>
   column.sortValue ? column.sortValue(row) : row[column.id];
@@ -79,6 +104,7 @@ export const EntityList: React.FC<EntityListProps> = ({
   emptyMessage = 'Nothing here yet.',
   headerAction,
   actions,
+  server,
 }) => {
   const [orderBy, setOrderBy] = useState<string | undefined>(defaultSort?.column);
   const [direction, setDirection] = useState<Direction>(defaultSort?.direction ?? 'asc');
@@ -86,11 +112,32 @@ export const EntityList: React.FC<EntityListProps> = ({
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(pageSize);
 
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+
   const rowId = (row: any) => (row.id ?? Object.values(row)[0]) as number;
+
+  useEffect(() => {
+    if (!server) return;
+    const timer = setTimeout(() => setDebouncedQuery(query.trim()), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [server, query]);
+
+  const onServerChange = server?.onChange;
+  useEffect(() => {
+    onServerChange?.({ page, rowsPerPage, orderBy, direction, query: debouncedQuery });
+  }, [onServerChange, page, rowsPerPage, orderBy, direction, debouncedQuery]);
+
+  // A delete can leave the current page past the end; step back to the last page.
+  const serverTotal = server?.total;
+  useEffect(() => {
+    if (serverTotal === undefined || page === 0) return;
+    const lastPage = Math.max(0, Math.ceil(serverTotal / rowsPerPage) - 1);
+    if (page > lastPage) setPage(lastPage);
+  }, [serverTotal, page, rowsPerPage]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return data;
+    if (server || !q) return data;
     return data.filter((row) =>
       columns.some((column) => {
         const value = getValue(row, column);
@@ -101,7 +148,7 @@ export const EntityList: React.FC<EntityListProps> = ({
 
   const sorted = useMemo(() => {
     const column = columns.find((c) => c.id === orderBy);
-    if (!column) return filtered;
+    if (server || !column) return filtered;
     const sign = direction === 'asc' ? 1 : -1;
     // Keep empty values at the bottom regardless of direction
     return [...filtered].sort((a, b) => {
@@ -112,17 +159,18 @@ export const EntityList: React.FC<EntityListProps> = ({
       if (aEmpty || bEmpty) return compareValues(av, bv);
       return sign * compareValues(av, bv);
     });
-  }, [filtered, columns, orderBy, direction]);
+  }, [server, filtered, columns, orderBy, direction]);
 
-  const paginate = sorted.length > rowsPerPage || rowsPerPage !== pageSize;
-  const visible = paginate ? sorted.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage) : sorted;
+  const total = server ? server.total : sorted.length;
+  const paginate = server ? total > 0 : sorted.length > rowsPerPage || rowsPerPage !== pageSize;
+  const visible = server || !paginate ? sorted : sorted.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
 
   const handleSort = (columnId: string) => {
     if (orderBy === columnId) {
       setDirection(direction === 'asc' ? 'desc' : 'asc');
     } else {
       setOrderBy(columnId);
-      setDirection('asc');
+      setDirection(columns.find((c) => c.id === columnId)?.firstDirection ?? 'asc');
     }
     setPage(0);
   };
@@ -183,11 +231,13 @@ export const EntityList: React.FC<EntityListProps> = ({
               color="text.secondary"
               sx={{ whiteSpace: 'nowrap', display: { xs: 'none', sm: 'block' } }}
             >
-              {query ? `${sorted.length} of ${data.length}` : `${data.length}`}{' '}
-              {data.length === 1 ? 'row' : 'rows'}
+              {server
+                ? `${total} ${total === 1 ? 'row' : 'rows'}${debouncedQuery ? ` matching “${debouncedQuery}”` : ''}`
+                : `${query ? `${sorted.length} of ${data.length}` : data.length} ${data.length === 1 ? 'row' : 'rows'}`}
             </Typography>
           </Box>
         )}
+        <LinearProgress sx={{ height: 2, visibility: server?.loading ? 'visible' : 'hidden' }} />
         <TableContainer sx={{ maxHeight: 'calc(100vh - 260px)' }}>
           <Table stickyHeader size="small">
             <TableHead>
@@ -226,7 +276,11 @@ export const EntityList: React.FC<EntityListProps> = ({
                 <TableRow>
                   <TableCell colSpan={columns.length + (actions ? 1 : 0)} align="center" sx={{ py: 6 }}>
                     <Typography color="text.secondary">
-                      {query ? `No rows match “${query}”.` : emptyMessage}
+                      {server?.loading
+                        ? 'Loading…'
+                        : (server ? debouncedQuery : query)
+                          ? `No rows match “${server ? debouncedQuery : query}”.`
+                          : emptyMessage}
                     </Typography>
                   </TableCell>
                 </TableRow>
@@ -274,7 +328,7 @@ export const EntityList: React.FC<EntityListProps> = ({
         {paginate && (
           <TablePagination
             component="div"
-            count={sorted.length}
+            count={total}
             page={page}
             onPageChange={(_, p) => setPage(p)}
             rowsPerPage={rowsPerPage}

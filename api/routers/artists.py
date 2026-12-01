@@ -4,34 +4,27 @@ from sqlalchemy import select
 from typing import List
 from database import get_db
 from crud import create_row, update_row, delete_row
+from listing import ListParams, fetch_page, updated_at
 from models import Artist, ArtistIn
 import database
 
 router = APIRouter(prefix="/api/artists", tags=["artists"])
 
 
+def _artist(row) -> Artist:
+    return Artist(artist_id=row.artist_id, name=row.name, updated_at=updated_at(row))
+
+
 @router.get("", response_model=List[Artist])
-async def get_artists(skip: int = 0, limit: int = 100, db: AsyncSession = Depends(get_db)):
-    # Try to reflect tables if not already reflected
-    if 'artist' not in database.Base.metadata.tables:
-        try:
-            async with database.engine.begin() as conn:
-                await conn.run_sync(database.Base.metadata.reflect)
-        except Exception as e:
-            raise HTTPException(
-                status_code=503,
-                detail=f"Database not initialized. Tables not found. Error: {str(e)}. Please ensure database initialization scripts have run."
-            )
-    
-    if 'artist' not in database.Base.metadata.tables:
-        raise HTTPException(
-            status_code=503,
-            detail="Database not initialized. 'artist' table not found. Please ensure database initialization scripts have run."
-        )
-    
-    result = await db.execute(select(database.Base.metadata.tables['artist']).offset(skip).limit(limit))
-    rows = result.fetchall()
-    return [Artist(artist_id=row.artist_id, name=row.name) for row in rows]
+async def get_artists(response: Response, params: ListParams = Depends(), db: AsyncSession = Depends(get_db)):
+    t = database.Base.metadata.tables['artist']
+    sortable = {'artist_id': t.c.artist_id, 'name': t.c.name}
+    if 'updated_at' in t.c:
+        sortable['updated_at'] = t.c.updated_at
+    rows = await fetch_page(
+        db, response, select(t), params, pk=t.c.artist_id, sortable=sortable, searchable=[t.c.name]
+    )
+    return [_artist(row) for row in rows]
 
 
 @router.get("/{artist_id}", response_model=Artist)
@@ -44,7 +37,7 @@ async def get_artist(artist_id: int, db: AsyncSession = Depends(get_db)):
     row = result.fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Artist not found")
-    return Artist(artist_id=row.artist_id, name=row.name)
+    return _artist(row)
 
 
 

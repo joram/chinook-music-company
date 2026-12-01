@@ -1,6 +1,7 @@
 export interface Artist {
   artist_id: number;
   name: string | null;
+  updated_at?: string | null;
 }
 
 export interface Album {
@@ -8,6 +9,7 @@ export interface Album {
   title: string;
   artist_id: number;
   artist?: Artist | null;
+  updated_at?: string | null;
 }
 
 export interface Genre {
@@ -33,6 +35,7 @@ export interface Track {
   album?: Album | null;
   genre?: Genre | null;
   media_type?: MediaType | null;
+  updated_at?: string | null;
 }
 
 export interface Employee {
@@ -51,6 +54,7 @@ export interface Employee {
   phone: string | null;
   fax: string | null;
   email: string | null;
+  updated_at?: string | null;
 }
 
 export interface Customer {
@@ -68,6 +72,7 @@ export interface Customer {
   email: string;
   support_rep_id: number | null;
   support_rep?: Employee | null;
+  updated_at?: string | null;
 }
 
 export interface InvoiceLine {
@@ -130,3 +135,17 @@ export interface TrackInput {
 export type EmployeeInput = Omit<Employee, 'employee_id'>;
 
 export type CustomerInput = Omit<Customer, 'customer_id' | 'support_rep'>;
+
+// One page of a server-side list, and the query that asks for it.
+export interface Page<T> {
+  items: T[];
+  total: number;
+}
+
+export interface ListQuery {
+  skip: number;
+  limit: number;
+  sort?: string;
+  order?: 'asc' | 'desc';
+  q?: string;
+}

@@ -4,6 +4,7 @@ from sqlalchemy import select
 from typing import List
 from database import get_db
 from crud import create_row, update_row, delete_row
+from listing import ListParams, fetch_page, updated_at
 from models import Employee, EmployeeIn
 import database
 
@@ -27,15 +28,18 @@ def _employee(row) -> Employee:
         phone=row.phone,
         fax=row.fax,
         email=row.email,
+        updated_at=updated_at(row),
     )
 
 
 @router.get("", response_model=List[Employee])
-async def get_employees(skip: int = 0, limit: int = 100, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(
-        select(database.Base.metadata.tables['employee']).offset(skip).limit(limit)
-    )
-    return [_employee(row) for row in result.fetchall()]
+async def get_employees(response: Response, params: ListParams = Depends(), db: AsyncSession = Depends(get_db)):
+    t = database.Base.metadata.tables['employee']
+    names = ('employee_id', 'first_name', 'last_name', 'title', 'email', 'city', 'country', 'hire_date', 'updated_at')
+    sortable = {n: t.c[n] for n in names if n in t.c}
+    searchable = [t.c[n] for n in ('first_name', 'last_name', 'title', 'email', 'city', 'country')]
+    rows = await fetch_page(db, response, select(t), params, pk=t.c.employee_id, sortable=sortable, searchable=searchable)
+    return [_employee(row) for row in rows]
 
 
 @router.get("/{employee_id}", response_model=Employee)

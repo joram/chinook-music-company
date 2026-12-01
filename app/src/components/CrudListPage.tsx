@@ -1,9 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   Alert,
-  Box,
   Button,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -14,11 +12,13 @@ import {
   Tooltip,
 } from '@mui/material';
 import { Add, DeleteOutline, EditOutlined } from '@mui/icons-material';
-import { Column, EntityList } from './EntityList';
+import { Column, EntityList, ListState } from './EntityList';
 import { EntityFormDialog, FormField } from './EntityFormDialog';
 import { errorMessage } from '../services/api';
+import { ListQuery, Page } from '../types';
 
 export interface CrudApi<T> {
+  list: (query: ListQuery) => Promise<Page<T>>;
   create: (body: any) => Promise<T>;
   update: (id: number, body: any) => Promise<T>;
   remove: (id: number) => Promise<void>;
@@ -29,40 +29,64 @@ interface CrudListPageProps<T> {
   subtitle?: React.ReactNode;
   // Singular, lower case: "artist", "song".
   noun: string;
+  // Column ids double as the API's sort names.
   columns: Column[];
-  load: () => Promise<T[]>;
   api: CrudApi<T>;
   idOf: (item: T) => number;
   labelOf: (item: T) => string;
   // Extra display fields for the table (e.g. joined names).
   toRow?: (item: T) => Record<string, any>;
-  // Form fields; a function gets the loaded items and the record being edited.
-  fields: FormField[] | ((items: T[], editing: T | null) => FormField[]);
+  // Form fields; a function gets the record being edited (null when adding).
+  fields: FormField[] | ((editing: T | null) => FormField[]);
   onRowClick?: (item: T) => void;
-  defaultSort?: { column: string; direction: 'asc' | 'desc' };
   searchPlaceholder?: string;
   deleteNote?: string;
 }
 
 type Mode<T> = { kind: 'closed' } | { kind: 'create' } | { kind: 'edit'; item: T };
 
+const formatUpdated = (value: string | null | undefined): React.ReactNode => {
+  if (!value) return '—';
+  const when = new Date(value);
+  const seconds = Math.round((Date.now() - when.getTime()) / 1000);
+  let text: string;
+  if (seconds < 60) text = 'just now';
+  else if (seconds < 3600) text = `${Math.floor(seconds / 60)} min ago`;
+  else if (seconds < 86400) text = `${Math.floor(seconds / 3600)} h ago`;
+  else text = when.toLocaleDateString();
+  return (
+    <Tooltip title={when.toLocaleString()}>
+      <span>{text}</span>
+    </Tooltip>
+  );
+};
+
+// Every editable list ends with this; it is also the default sort, newest first.
+const updatedColumn: Column = {
+  id: 'updated_at',
+  label: 'Last updated',
+  minWidth: 110,
+  align: 'right',
+  firstDirection: 'desc',
+  format: (value) => formatUpdated(value),
+};
+
 export function CrudListPage<T>({
   title,
   subtitle,
   noun,
   columns,
-  load,
   api,
   idOf,
   labelOf,
   toRow,
   fields,
   onRowClick,
-  defaultSort,
   searchPlaceholder,
   deleteNote,
 }: CrudListPageProps<T>) {
   const [items, setItems] = useState<T[]>([]);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode<T>>({ kind: 'closed' });
@@ -71,37 +95,59 @@ export function CrudListPage<T>({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const reload = useCallback(async () => {
+  // The table's current page/sort/search, and a counter so only the newest
+  // response is shown when requests overlap.
+  const listState = useRef<ListState | null>(null);
+  const requestSeq = useRef(0);
+
+  const fetchPage = useCallback(async () => {
+    const state = listState.current;
+    if (!state) return;
+    const seq = ++requestSeq.current;
+    setLoading(true);
     try {
-      setItems(await load());
+      const page = await api.list({
+        skip: state.page * state.rowsPerPage,
+        limit: state.rowsPerPage,
+        sort: state.orderBy,
+        order: state.direction,
+        q: state.query || undefined,
+      });
+      if (seq !== requestSeq.current) return;
+      setItems(page.items);
+      setTotal(page.total);
       setLoadError(null);
     } catch (error) {
+      if (seq !== requestSeq.current) return;
       setLoadError(errorMessage(error));
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
-  }, [load]);
+  }, [api]);
 
-  useEffect(() => {
-    reload();
-  }, [reload]);
+  const onListChange = useCallback(
+    (state: ListState) => {
+      listState.current = state;
+      fetchPage();
+    },
+    [fetchPage]
+  );
 
   const editing = mode.kind === 'edit' ? mode.item : null;
-  const formFields = typeof fields === 'function' ? fields(items, editing) : fields;
+  const formFields = typeof fields === 'function' ? fields(editing) : fields;
   const capitalized = noun.charAt(0).toUpperCase() + noun.slice(1);
 
   const save = async (payload: Record<string, any>) => {
     try {
       if (mode.kind === 'edit') {
         const saved = await api.update(idOf(mode.item), payload);
-        setItems((list) => list.map((i) => (idOf(i) === idOf(saved) ? saved : i)));
         setNotice(`Saved ${labelOf(saved)}`);
       } else {
         const created = await api.create(payload);
-        setItems((list) => [...list, created]);
         setNotice(`Added ${labelOf(created)}`);
       }
       setMode({ kind: 'closed' });
+      fetchPage();
     } catch (error) {
       throw new Error(errorMessage(error));
     }
@@ -113,23 +159,15 @@ export function CrudListPage<T>({
     setDeleteError(null);
     try {
       await api.remove(idOf(deleting));
-      setItems((list) => list.filter((i) => idOf(i) !== idOf(deleting)));
       setNotice(`Deleted ${labelOf(deleting)}`);
       setDeleting(null);
+      fetchPage();
     } catch (error) {
       setDeleteError(errorMessage(error));
     } finally {
       setDeleteBusy(false);
     }
   };
-
-  if (loading) {
-    return (
-      <Box display="flex" justifyContent="center" p={4}>
-        <CircularProgress />
-      </Box>
-    );
-  }
 
   const byId = new Map(items.map((item) => [idOf(item), item]));
   const rows = items.map((item) => ({ ...item, ...(toRow ? toRow(item) : {}), id: idOf(item) }));
@@ -144,11 +182,12 @@ export function CrudListPage<T>({
       <EntityList
         title={title}
         subtitle={subtitle}
-        columns={columns}
+        columns={[...columns, updatedColumn]}
         data={rows}
         onRowClick={onRowClick ? (id) => onRowClick(byId.get(id)!) : undefined}
-        defaultSort={defaultSort}
+        defaultSort={{ column: 'updated_at', direction: 'desc' }}
         searchPlaceholder={searchPlaceholder}
+        server={{ total, onChange: onListChange, loading }}
         headerAction={
           <Button variant="contained" startIcon={<Add />} onClick={() => setMode({ kind: 'create' })}>
             Add {noun}

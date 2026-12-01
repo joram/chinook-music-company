@@ -4,7 +4,6 @@ import { CrudListPage } from '../components/CrudListPage';
 import { albumsApi, artistsApi } from '../services/api';
 import { Album, Artist } from '../types';
 
-const loadAlbums = () => albumsApi.getAll(0, 5000);
 
 export const AlbumsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -28,7 +27,6 @@ export const AlbumsPage: React.FC = () => {
         { id: 'title', label: 'Title', minWidth: 200 },
         { id: 'artist_name', label: 'Artist', minWidth: 150 },
       ]}
-      load={loadAlbums}
       api={albumsApi}
       idOf={(a) => a.album_id}
       labelOf={(a) => a.title}
@@ -38,7 +36,6 @@ export const AlbumsPage: React.FC = () => {
         { name: 'artist_id', label: 'Artist', type: 'select', required: true, options: artistOptions },
       ]}
       onRowClick={(a) => navigate(`/artists/${a.artist_id}/albums/${a.album_id}`)}
-      defaultSort={{ column: 'title', direction: 'asc' }}
       searchPlaceholder="Search albums or artists"
       deleteNote="Albums with songs can't be deleted until their songs are."
     />

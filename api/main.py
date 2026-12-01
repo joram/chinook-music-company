@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from routers import artists, albums, tracks, customers, invoices, employees, genres, playlists, media_types
 import database
+from audit import ensure_updated_at
 
 app = FastAPI(title="Chinook Music API", version="1.0.0")
 
@@ -15,6 +16,7 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Total-Count"],
 )
 
 # Include routers with /api prefix
@@ -110,8 +112,10 @@ async def wait_for_database(max_retries=None, delay=None):
                 
                 if not db_tables:
                     raise Exception(f"No tables found in database '{db_info[0]}'. Database may be empty or not initialized.")
-                
-                # Reflect all tables from the database
+
+            # Add updated_at columns before reflecting, so the models see them.
+            await ensure_updated_at(database.engine)
+            async with database.engine.begin() as conn:
                 await conn.run_sync(database.Base.metadata.reflect)
             
             # Verify that key tables are reflected
